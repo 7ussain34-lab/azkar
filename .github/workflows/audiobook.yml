@@ -1,0 +1,68 @@
+name: Azkar audiobook
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: "Voice"
+        type: choice
+        default: ar-SA-HamedNeural
+        options:
+          - ar-SA-HamedNeural
+          - ar-SA-ZariyahNeural
+          - ar-EG-ShakirNeural
+          - ar-EG-SalmaNeural
+      max_repeat:
+        description: "Cap repetitions per dhikr (0 = full count, e.g. 100x)"
+        default: "0"
+      telegram:
+        description: "Also post the MP3s to the Telegram channel"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [azkar.json, make_audiobook.py]
+
+permissions:
+  contents: write
+
+jobs:
+  audiobook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install edge-tts
+
+      - name: Build the audiobook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+        run: |
+          python make_audiobook.py \
+            --voice "${{ inputs.voice || 'ar-SA-HamedNeural' }}" \
+            --max-repeat "${{ inputs.max_repeat || '0' }}" \
+            ${{ inputs.telegram && '--telegram' || '' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azkar-audiobook
+          path: audiobook/*.mp3
+
+      # A release gives a permanent download link that works on any phone.
+      - name: Publish to the "audiobook" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view audiobook >/dev/null 2>&1 || \
+            gh release create audiobook --title "🎧 أذكار الصباح والمساء" \
+              --notes "Audio of the morning and evening adhkar, rebuilt whenever azkar.json changes."
+          gh release upload audiobook audiobook/*.mp3 --clobber

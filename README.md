@@ -54,3 +54,17 @@ Make the bot an admin as above, then post any message in the channel.
 On GitHub run the workflow with **find-chat-id**, open the run → **azkar** →
 **Post azkar to Telegram**. Copy the number shown (starts with `-100`) and use
 it as the `TELEGRAM_CHAT` secret instead of `@name`.
+
+## 🎧 Audiobook
+`make_audiobook.py` reads `azkar.json` aloud in Arabic and makes two MP3s,
+`azkar-sabah.mp3` and `azkar-masa.mp3`. There is a chapter for each dhikr, and each
+dhikr is repeated as many times as its count, with pauses so you can recite along.
+
+**On GitHub:** **Actions → Azkar audiobook → Run workflow**. Pick a voice. To shorten
+the 100× adhkar, set the repetition cap, for example `10`. Tick **Telegram** to also
+post the files to your channel. When the run finishes, the MP3s are under
+**Releases → audiobook**, at a permanent link you can open on any phone.
+The audiobook also rebuilds by itself whenever `azkar.json` changes.
+
+**On your computer:** install ffmpeg, then
+`pip install edge-tts && python make_audiobook.py` (writes to `audiobook/`).
