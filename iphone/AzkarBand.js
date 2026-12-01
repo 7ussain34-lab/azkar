@@ -296,7 +296,7 @@ async function notify(e, id) {
   n.threadIdentifier = THREAD;
   n.title = e.title;
   n.body = e.body;
-  if (!e.sound) n.sound = null;
+  if (!e.sound) { try { n.sound = null; } catch (err) {} }
   n.setTriggerDate(e.at);
   await n.schedule();
 }
@@ -347,5 +347,17 @@ function widget(loc, now) {
 if (typeof module !== "undefined" && typeof Script === "undefined") {
   module.exports = { computeTimes, METHODS, dayTimes, plan, todayText, azkarMessages };
 } else {
-  await main();
+  try {
+    await main();
+  } catch (err) {
+    console.error(err);
+    if (!config.runsInWidget) {
+      const a = new Alert();
+      a.title = "Azkar Band error";
+      a.message = String(err && err.stack ? `${err}\n${err.stack}` : err);
+      a.addAction("OK");
+      await a.present();
+    }
+    Script.complete();
+  }
 }
