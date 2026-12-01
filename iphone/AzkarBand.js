@@ -238,13 +238,34 @@ function plan(loc, now, settings, items) {
 }
 
 // ---------- Scriptable glue ----------
+let STEP = "start";
+
+/** Country and city from the iPhone's time zone (no contacts or internet needed). */
+function placeFromTimeZone() {
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  const map = {
+    "Asia/Riyadh": "SA", "Asia/Aden": "YE", "Asia/Dubai": "AE", "Asia/Kuwait": "KW",
+    "Asia/Qatar": "QA", "Asia/Bahrain": "BH", "Asia/Muscat": "OM", "Africa/Cairo": "EG",
+    "Africa/Khartoum": "SD", "Africa/Tripoli": "LY", "Asia/Damascus": "SY", "Asia/Beirut": "LB",
+    "Asia/Baghdad": "IQ", "Asia/Amman": "JO", "Asia/Gaza": "PS", "Asia/Hebron": "PS",
+    "Asia/Karachi": "PK", "Asia/Kolkata": "IN", "Asia/Calcutta": "IN", "Asia/Dhaka": "BD",
+    "Asia/Kabul": "AF", "Europe/Istanbul": "TR", "Asia/Kuala_Lumpur": "MY", "Asia/Singapore": "SG",
+    "Asia/Brunei": "BN", "Asia/Jakarta": "ID", "Europe/Paris": "FR",
+  };
+  let cc = map[tz] || "";
+  if (!cc && tz.startsWith("America/")) cc = "US";
+  const city = tz.includes("/") ? tz.split("/").pop().replace(/_/g, " ") : "";
+  return { cc, city };
+}
 async function main() {
   const fm = FileManager.local();
   const dir = fm.documentsDirectory();
-  const locFile = fm.joinPath(dir, "azkarband-location.json");
+  const locFile = fm.joinPath(dir, "azkarband-place.json");
   const azkarFile = fm.joinPath(dir, "azkarband-azkar.json");
   const now = new Date();
 
+  STEP = "location";
   // Location: fresh when possible, else the last saved one.
   let loc = fm.fileExists(locFile) ? JSON.parse(fm.readString(locFile)) : null;
   if (!config.runsInWidget) {
@@ -252,13 +273,7 @@ async function main() {
       Location.setAccuracyToThreeKilometers();
       const c = await Location.current();
       const moved = !loc || Math.abs(loc.lat - c.latitude) > 0.03 || Math.abs(loc.lng - c.longitude) > 0.03;
-      if (moved || !loc.city) {
-        loc = { lat: c.latitude, lng: c.longitude, city: "", cc: loc && !moved ? loc.cc : "" };
-        try {
-          const g = (await Location.reverseGeocode(c.latitude, c.longitude, "ar"))[0];
-          if (g) { loc.city = g.locality || g.subAdministrativeArea || g.administrativeArea || ""; loc.cc = g.isoCountryCode || ""; }
-        } catch (e) {}
-      }
+      if (moved || !loc.city) loc = { lat: c.latitude, lng: c.longitude, ...placeFromTimeZone() };
       fm.writeString(locFile, JSON.stringify(loc));
     } catch (e) { /* no location permission or no fix: keep the saved one */ }
   }
@@ -270,6 +285,7 @@ async function main() {
 
   if (config.runsInWidget) { Script.setWidget(widget(loc, now)); return Script.complete(); }
 
+  STEP = "download azkar";
   // Azkar text: download the latest, fall back to the saved copy.
   let items = null;
   try {
@@ -278,6 +294,7 @@ async function main() {
   } catch (e) {}
   if (!items && fm.fileExists(azkarFile)) items = JSON.parse(fm.readString(azkarFile)).items;
 
+  STEP = "notifications";
   // Replace this script's pending notifications with a fresh schedule.
   const pending = await Notification.allPending();
   const ours = pending.filter((n) => n.threadIdentifier === THREAD).map((n) => n.identifier);
@@ -285,6 +302,7 @@ async function main() {
   const events = plan(loc, now, SETTINGS, items);
   for (let k = 0; k < events.length; k++) await notify(events[k], `${THREAD}-${k}`);
 
+  STEP = "menu";
   if (config.runsFromHomeScreen || config.runsInApp) await menu(loc, now, items, events);
   else Script.setShortcutOutput(`Scheduled ${events.length} alerts for ${loc.city || "your location"}`);
   Script.complete();
@@ -350,10 +368,10 @@ if (typeof module !== "undefined" && typeof Script === "undefined") {
   try {
     await main();
   } catch (err) {
-    console.error(err);
+    console.error(`Step "${STEP}": ${err}`);
     if (!config.runsInWidget) {
       const a = new Alert();
-      a.title = "Azkar Band error";
+      a.title = `Azkar Band error (step: ${STEP})`;
       a.message = String(err && err.stack ? `${err}\n${err.stack}` : err);
       a.addAction("OK");
       await a.present();
