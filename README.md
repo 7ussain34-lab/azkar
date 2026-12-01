@@ -1,3 +1,50 @@
+# Huawei Band 9: prayer times + أذكار on your wrist
+
+The **Azkar Band** Android app (in `android/`) runs on your phone and sends
+these to your band through Huawei Health:
+
+| When | On the band |
+|---|---|
+| 10 min before each prayer | ⏳ العصر بعد 10 د |
+| At each prayer time | 🕌 حان الآن وقت صلاة العصر, plus the **next prayer** and how long until it |
+| Fajr + 15 min | ☀️ أذكار الصباح, in a few messages |
+| Asr + 15 min | 🌇 أذكار المساء, in a few messages |
+| Any time, from the app | Today's times (Fajr, sunrise, Dhuhr, Asr, Maghrib, Isha) + the next prayer |
+
+Times are worked out **on the phone, offline, from your GPS location**. When you
+travel, they follow you. The calculation method is picked for the country you are
+in: Umm al-Qura in Saudi Arabia, Dubai in the UAE, Egyptian in Egypt, and so on.
+You can change the method in the app.
+
+## Install (once, about 5 minutes)
+
+1. On your phone, open
+   **https://github.com/7ussain34-lab/azkar/releases/latest/download/AzkarBand.apk**
+   and open the downloaded file. Allow "Install unknown apps" for your browser when asked.
+2. Open **Azkar Band**. Allow **Location** and **Notifications**.
+   Your city and today's times appear.
+3. **Huawei Health** → your **HUAWEI Band 9** → **Notifications** → turn it on, then
+   turn on **Azkar Band** in the app list.
+4. In Azkar Band, tap **2. Don't restrict battery** → **Allow**.
+   (Samsung: also Settings → Apps → Azkar Band → Battery → **Unrestricted**.)
+5. Tap **3. Allow location all the time**, so the times update when you travel without
+   opening the app.
+6. Test it: tap **Today's prayer times**. It should show on your band within a few seconds.
+
+**Tips**
+- If azkar are cut off on the band, lower **Azkar message size** (for example 400) and tap **Save**.
+- The band lists the newest message first, so the azkar parts read top to bottom: (1/5), (2/5)…
+- The band only gets notifications while it is connected to the phone over Bluetooth.
+  If nothing arrives while you are using the phone, check Huawei Health's notification
+  settings for the band.
+- The download link works without signing in only if this repository is public.
+  If it is private, sign in to GitHub in your phone's browser first.
+
+Each change in `android/` or `azkar.json` builds a new APK automatically
+(**Actions → Build band app**). Install it over the old one; your settings stay.
+
+---
+
 # Azkar Reminders on Telegram (أذكار الصباح والمساء)
 
 Every day, a Telegram bot posts أذكار الصباح **15 minutes after Fajr** and
