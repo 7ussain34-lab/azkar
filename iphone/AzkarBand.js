@@ -303,7 +303,6 @@ async function main() {
     if (ours.length) await Notification.removePending(ours);
   } catch (e) {
     console.log(`Could not read pending notifications: ${e}`);
-    try { await Notification.removeAllPending(); } catch (e2) { console.log(`${e2}`); }
   }
   STEP = "notifications (schedule)";
   const events = plan(loc, now, SETTINGS, items);
