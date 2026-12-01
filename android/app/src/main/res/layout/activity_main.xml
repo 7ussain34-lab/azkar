@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/place"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btn_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Update my location" />
+
+        <TextView
+            android:id="@+id/next"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:textColor="@color/green"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/times"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:textDirection="rtl"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textSize="13sp" />
+
+        <TextView style="@style/Section" android:text="Send to band now" />
+
+        <Button
+            android:id="@+id/btn_send_today"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Today's prayer times" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_sabah"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="أذكار الصباح" />
+
+            <Button
+                android:id="@+id/btn_masa"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="أذكار المساء" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="Settings" />
+
+        <Spinner
+            android:id="@+id/method"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Spinner
+            android:id="@+id/asr"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Switch
+            android:id="@+id/sw_prayer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="Alert on band at each prayer time" />
+
+        <Switch
+            android:id="@+id/sw_azkar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="Send morning and evening azkar" />
+
+        <TextView style="@style/Label" android:text="Reminder before each prayer (minutes, 0 = off)" />
+        <EditText android:id="@+id/remind_before" style="@style/Number" />
+
+        <TextView style="@style/Label" android:text="Morning azkar: minutes after Fajr" />
+        <EditText android:id="@+id/sabah_offset" style="@style/Number" />
+
+        <TextView style="@style/Label" android:text="Evening azkar: minutes after Asr" />
+        <EditText android:id="@+id/masa_offset" style="@style/Number" />
+
+        <TextView style="@style/Label" android:text="Azkar message size on band (characters)" />
+        <EditText android:id="@+id/chunk_chars" style="@style/Number" />
+
+        <Button
+            android:id="@+id/btn_save"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save" />
+
+        <TextView style="@style/Section" android:text="Make it reliable (do once)" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1. Huawei Health → your band → Notifications → turn on Azkar Band.\n2. Battery → Unrestricted, so alerts come on time.\n3. Location all the time, so times follow you when you travel." />
+
+        <Button
+            android:id="@+id/btn_huawei"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1. Open Huawei Health" />
+
+        <Button
+            android:id="@+id/btn_battery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="2. Don't restrict battery" />
+
+        <Button
+            android:id="@+id/btn_bg_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="3. Allow location all the time" />
+    </LinearLayout>
+</ScrollView>

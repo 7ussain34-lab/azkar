@@ -1,0 +1,48 @@
+name: Build band app
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - "azkar.json"
+      - ".github/workflows/band-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk AzkarBand.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AzkarBand-apk
+          path: AzkarBand.apk
+
+      # A fixed download link: https://github.com/<you>/<repo>/releases/latest/download/AzkarBand.apk
+      - name: Publish as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="band-app-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" AzkarBand.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest \
+            --title "Azkar Band app (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Download AzkarBand.apk on your Android phone and open it to install."
