@@ -16,20 +16,18 @@ object Notifier {
     private const val CH_PRAYER = "prayer"
     private const val CH_REMIND = "remind"
     private const val CH_AZKAR = "azkar"
-    private const val CH_AZKAR_MORE = "azkar_more"
 
     private const val ID_PRAYER = 100
     private const val ID_REMIND = 110
     private const val ID_TODAY = 120
     private const val ID_SABAH = 200
-    private const val ID_MASA = 300
+    private const val ID_MASA = 400
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_PRAYER, "Prayer time (أذان)", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_REMIND, "Before prayer", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_AZKAR, "Azkar (first message)", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_AZKAR_MORE, "Azkar (rest, quiet)", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_AZKAR, "Azkar", NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun builder(context: Context, channel: String, title: String, text: String): Notification.Builder {
@@ -94,31 +92,15 @@ object Notifier {
         return sb.toString()
     }
 
-    /**
-     * Morning ("sabah") or evening ("masa") azkar, split into a few messages.
-     * The band lists the newest message first, so they are posted last part
-     * first; the first part arrives last, with sound, and sits on top.
-     */
-    fun azkar(context: Context, prefs: Prefs, session: String) {
-        val sabah = session == "sabah"
-        val baseId = if (sabah) ID_SABAH else ID_MASA
-        val label = if (sabah) "☀️ أذكار الصباح" else "🌇 أذكار المساء"
-        val parts = Azkar.chunk(Azkar.blocks(context, session), prefs.chunkChars.coerceIn(150, 4000))
-        val nm = context.getSystemService(NotificationManager::class.java)
-        for (k in 0 until 50) nm.cancel(baseId + k)
-
-        val header = "${PrayerDay.hijri(java.time.LocalDate.now())} · ${place(prefs)}\n\n"
-        for (k in parts.indices.reversed()) {
-            val title = if (parts.size > 1) "$label (${k + 1}/${parts.size})" else label
-            val text = (if (k == 0) header else "") + parts[k] +
-                (if (k == parts.size - 1) "\n\nتقبل الله منا ومنكم 🤲" else "")
-            val channel = if (k == 0) CH_AZKAR else CH_AZKAR_MORE
-            val n = builder(context, channel, title, text)
-                .setSortKey("%03d".format(k))
-                .setWhen(System.currentTimeMillis())
-                .build()
-            post(context, baseId + k, n)
-            if (k > 0) Thread.sleep(700)  // keep the order on the band
+    /** One azkar message ([index] from 0), in reading order; part 1 clears the last session's. */
+    fun azkarPart(context: Context, prefs: Prefs, session: String, index: Int) {
+        val msgs = Azkar.messages(context, session, prefs.chunkChars, prefs.pace)
+        val m = msgs.getOrNull(index) ?: return
+        val baseId = if (session == "sabah") ID_SABAH else ID_MASA
+        if (index == 0) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            for (k in 0 until 99) nm.cancel(baseId + k)
         }
+        post(context, baseId + index, builder(context, CH_AZKAR, m.title, m.body).setWhen(System.currentTimeMillis()).build())
     }
 }

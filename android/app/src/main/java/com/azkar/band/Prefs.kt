@@ -47,10 +47,21 @@ class Prefs(context: Context) {
     var masaOffset: Int
         get() = sp.getInt("masa_offset", 15)
         set(v) = sp.edit().putInt("masa_offset", v).apply()
-    /** Azkar are split into band messages of about this many characters. */
+    /** Most characters per band message (the watch cuts longer text). */
     var chunkChars: Int
-        get() = sp.getInt("chunk_chars", 800)
-        set(v) = sp.edit().putInt("chunk_chars", v).apply()
+        get() = sp.getInt("chunk_chars2", 180)
+        set(v) = sp.edit().putInt("chunk_chars2", v).apply()
+    /** Time between azkar messages: 1 = normal, 1.5 = slower, 0.7 = faster. */
+    var pace: Double
+        get() = sp.getString("pace", "1")!!.toDoubleOrNull() ?: 1.0
+        set(v) = sp.edit().putString("pace", v.toString()).apply()
+    /** Azkar started by hand from the app: which session, and when. */
+    var nowSession: String
+        get() = sp.getString("now_session", "")!!
+        set(v) = sp.edit().putString("now_session", v).apply()
+    var nowStart: Long
+        get() = sp.getLong("now_start", 0)
+        set(v) = sp.edit().putLong("now_start", v).apply()
 
     fun setLocation(lat: Double, lng: Double) {
         sp.edit().putString("lat", lat.toString()).putString("lng", lng.toString()).apply()

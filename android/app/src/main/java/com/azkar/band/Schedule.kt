@@ -40,13 +40,14 @@ class PrayerDay(val date: LocalDate, val prayers: List<ZonedDateTime>, val sunri
     }
 }
 
-enum class EventType { REMIND, PRAYER, SABAH, MASA }
+enum class EventType { REMIND, PRAYER, AZKAR }
 
-data class Event(val type: EventType, val prayer: Int, val at: ZonedDateTime)
+/** [index] is the prayer (0-4) or, for AZKAR, the message number; [session] is "sabah"/"masa". */
+data class Event(val type: EventType, val index: Int, val at: ZonedDateTime, val session: String = "")
 
 object Schedule {
     /** Every alert from the start of today through tomorrow, in time order. */
-    fun events(prefs: Prefs, now: ZonedDateTime = ZonedDateTime.now()): List<Event> {
+    fun events(context: Context, prefs: Prefs, now: ZonedDateTime = ZonedDateTime.now()): List<Event> {
         if (!prefs.hasLocation) return emptyList()
         val out = mutableListOf<Event>()
         for (d in 0..1L) {
@@ -58,15 +59,25 @@ object Schedule {
                 }
             }
             if (prefs.azkarAlerts) {
-                out += Event(EventType.SABAH, 0, day.prayers[0].plusMinutes(prefs.sabahOffset.toLong()))
-                out += Event(EventType.MASA, 2, day.prayers[2].plusMinutes(prefs.masaOffset.toLong()))
+                out += azkarEvents(context, prefs, "sabah", day.prayers[0].plusMinutes(prefs.sabahOffset.toLong()))
+                out += azkarEvents(context, prefs, "masa", day.prayers[2].plusMinutes(prefs.masaOffset.toLong()))
             }
+        }
+        // Azkar started by hand from the app.
+        if (prefs.nowSession.isNotEmpty() && prefs.nowStart > 0) {
+            val start = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(prefs.nowStart), now.zone)
+            if (start.isAfter(now.minusHours(2))) out += azkarEvents(context, prefs, prefs.nowSession, start)
         }
         return out.sortedBy { it.at }
     }
 
-    fun nextEvent(prefs: Prefs, now: ZonedDateTime = ZonedDateTime.now()): Event? =
-        events(prefs, now).firstOrNull { it.at.isAfter(now) }
+    private fun azkarEvents(context: Context, prefs: Prefs, session: String, start: ZonedDateTime): List<Event> =
+        Azkar.messages(context, session, prefs.chunkChars, prefs.pace).mapIndexed { k, m ->
+            Event(EventType.AZKAR, k, start.plusSeconds(m.offsetSec.toLong()), session)
+        }
+
+    fun nextEvent(context: Context, prefs: Prefs, now: ZonedDateTime = ZonedDateTime.now()): Event? =
+        events(context, prefs, now).firstOrNull { it.at.isAfter(now) }
 
     /** The next prayer (index 0-4) and its time, looking into tomorrow after Isha. */
     fun nextPrayer(prefs: Prefs, now: ZonedDateTime = ZonedDateTime.now()): Pair<Int, ZonedDateTime>? {

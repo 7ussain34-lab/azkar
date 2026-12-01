@@ -60,8 +60,14 @@ to see the next prayer and today's times at a glance.
 - The band only gets notifications while connected to the iPhone over Bluetooth.
 - When you land in a new city, open the script once to update the times right away.
 
-An Android version of the same thing is in `android/` (for family members with
-Android phones; each build is published under **Releases**).
+## Android phone (Galaxy etc.) + any HUAWEI watch or band (GT, Fit, Band)
+
+The **Azkar Band** app in `android/` does the same on Android, with no daily
+automation needed. Install the latest APK from
+https://github.com/7ussain34-lab/azkar/releases/latest/download/AzkarBand.apk,
+open it, allow Location and Notifications, then in **Huawei Health** → your watch →
+**Notifications** turn on **Azkar Band** (or **Other**). On a Galaxy phone also set
+Settings → Apps → Azkar Band → Battery → **Unrestricted**.
 
 ---
 

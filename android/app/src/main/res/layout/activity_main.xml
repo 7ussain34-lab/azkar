@@ -112,8 +112,16 @@
         <TextView style="@style/Label" android:text="Evening azkar: minutes after Asr" />
         <EditText android:id="@+id/masa_offset" style="@style/Number" />
 
-        <TextView style="@style/Label" android:text="Azkar message size on band (characters)" />
+        <TextView style="@style/Label" android:text="Most characters per azkar message (lower it if the watch cuts text)" />
         <EditText android:id="@+id/chunk_chars" style="@style/Number" />
+
+        <TextView style="@style/Label" android:text="Azkar pace (1 = normal, 1.5 = slower, 0.7 = faster)" />
+        <EditText
+            android:id="@+id/pace"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="numberDecimal"
+            android:maxLength="4" />
 
         <Button
             android:id="@+id/btn_save"

@@ -53,12 +53,14 @@ class MainActivity : Activity() {
         findViewById<EditText>(R.id.sabah_offset).setText(prefs.sabahOffset.toString())
         findViewById<EditText>(R.id.masa_offset).setText(prefs.masaOffset.toString())
         findViewById<EditText>(R.id.chunk_chars).setText(prefs.chunkChars.toString())
+        findViewById<EditText>(R.id.pace).setText(prefs.pace.toString())
 
         findViewById<Button>(R.id.btn_save).setOnClickListener {
             prefs.remindBefore = num(R.id.remind_before, prefs.remindBefore, 0, 120)
             prefs.sabahOffset = num(R.id.sabah_offset, prefs.sabahOffset, 0, 180)
             prefs.masaOffset = num(R.id.masa_offset, prefs.masaOffset, 0, 180)
-            prefs.chunkChars = num(R.id.chunk_chars, prefs.chunkChars, 150, 4000)
+            prefs.chunkChars = num(R.id.chunk_chars, prefs.chunkChars, 80, 2000)
+            prefs.pace = (findViewById<EditText>(R.id.pace).text.toString().trim().toDoubleOrNull() ?: prefs.pace).coerceIn(0.3, 5.0)
             changed()
             toast("Saved")
         }
@@ -149,13 +151,12 @@ class MainActivity : Activity() {
         next.text = np?.let { (i, t) ->
             "التالية: ${PRAYER_NAMES[i]} ${Schedule.fmt(this, t)} · بعد ${Schedule.countdown(now, t)}"
         } ?: ""
-        val ev = Schedule.nextEvent(prefs, now)
+        val ev = Schedule.nextEvent(this, prefs, now)
         status.text = ev?.let {
             val what = when (it.type) {
-                EventType.PRAYER -> "prayer alert: ${PRAYER_NAMES[it.prayer]}"
-                EventType.REMIND -> "reminder before ${PRAYER_NAMES[it.prayer]}"
-                EventType.SABAH -> "morning azkar"
-                EventType.MASA -> "evening azkar"
+                EventType.PRAYER -> "prayer alert: ${PRAYER_NAMES[it.index]}"
+                EventType.REMIND -> "reminder before ${PRAYER_NAMES[it.index]}"
+                EventType.AZKAR -> (if (it.session == "sabah") "morning" else "evening") + " azkar, message ${it.index + 1}"
             }
             "Next message to your band: $what at ${Schedule.fmt(this, it.at)}"
         } ?: "All band alerts are off."
@@ -163,8 +164,10 @@ class MainActivity : Activity() {
 
     private fun sendAzkar(session: String) {
         if (needLocation()) return
-        Thread { Notifier.azkar(this, prefs, session) }.start()
-        toast("Sending… check your band.")
+        prefs.nowSession = session
+        prefs.nowStart = System.currentTimeMillis() + 3000
+        changed()
+        toast("Message 1 comes in a few seconds, then the rest one by one.")
     }
 
     private fun needLocation(): Boolean {
