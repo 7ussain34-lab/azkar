@@ -361,3 +361,5 @@ if (typeof module !== "undefined" && typeof Script === "undefined") {
     Script.complete();
   }
 }
+
+// ---- end of script (if you copied it, this line should be the last one) ----
