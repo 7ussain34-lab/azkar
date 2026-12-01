@@ -296,11 +296,24 @@ async function main() {
 
   STEP = "notifications";
   // Replace this script's pending notifications with a fresh schedule.
-  const pending = await Notification.allPending();
-  const ours = pending.filter((n) => n.threadIdentifier === THREAD).map((n) => n.identifier);
-  if (ours.length) await Notification.removePending(ours);
+  STEP = "notifications (clear old)";
+  try {
+    const pending = await Notification.allPending();
+    const ours = pending.filter((n) => n.threadIdentifier === THREAD).map((n) => n.identifier);
+    if (ours.length) await Notification.removePending(ours);
+  } catch (e) { console.log(`Could not read pending notifications: ${e}`); }
+  STEP = "notifications (schedule)";
   const events = plan(loc, now, SETTINGS, items);
-  for (let k = 0; k < events.length; k++) await notify(events[k], `${THREAD}-${k}`);
+  try {
+    for (let k = 0; k < events.length; k++) await notify(events[k], `${THREAD}-${k}`);
+  } catch (e) {
+    const a = new Alert();
+    a.title = "Turn on notifications for Scriptable";
+    a.message = `${e}\n\niPhone Settings → Apps → Scriptable → Notifications → Allow Notifications.\nIf it is already on, also turn on Settings → Apps → Scriptable → Contacts (Scriptable sometimes reports a missing permission as "contacts"). Then run this again.`;
+    a.addAction("OK");
+    await a.present();
+    return Script.complete();
+  }
 
   STEP = "menu";
   if (config.runsFromHomeScreen || config.runsInApp) await menu(loc, now, items, events);
