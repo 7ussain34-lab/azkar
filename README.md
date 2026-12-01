@@ -1,47 +1,59 @@
-# Huawei Band 9: prayer times + أذكار on your wrist
+# Huawei Band 9 + iPhone: prayer times and أذكار on your wrist
 
-The **Azkar Band** Android app (in `android/`) runs on your phone and sends
-these to your band through Huawei Health:
+`iphone/AzkarBand.js` runs in **Scriptable**, a free iPhone app. It uses your
+iPhone's location to work out prayer times (offline), then schedules iPhone
+notifications. Huawei Health copies them to your band:
 
 | When | On the band |
 |---|---|
 | 10 min before each prayer | ⏳ العصر بعد 10 د |
 | At each prayer time | 🕌 حان الآن وقت صلاة العصر, plus the **next prayer** and how long until it |
-| Fajr + 15 min | ☀️ أذكار الصباح, in a few messages |
+| Fajr + 15 min | ☀️ أذكار الصباح, in a few messages (1/5, 2/5…) |
 | Asr + 15 min | 🌇 أذكار المساء, in a few messages |
-| Any time, from the app | Today's times (Fajr, sunrise, Dhuhr, Asr, Maghrib, Isha) + the next prayer |
+| Any time | Run the script → **Send today's times to band** |
 
-Times are worked out **on the phone, offline, from your GPS location**. When you
-travel, they follow you. The calculation method is picked for the country you are
-in: Umm al-Qura in Saudi Arabia, Dubai in the UAE, Egyptian in Egypt, and so on.
-You can change the method in the app.
+The calculation method is picked for the country you are in (Umm al-Qura in Saudi
+Arabia, Dubai in the UAE, Egyptian in Egypt…). Alerts come at the exact minute,
+because the iPhone itself sends them.
 
 ## Install (once, about 5 minutes)
 
-1. On your phone, open
-   **https://github.com/7ussain34-lab/azkar/releases/latest/download/AzkarBand.apk**
-   and open the downloaded file. Allow "Install unknown apps" for your browser when asked.
-2. Open **Azkar Band**. Allow **Location** and **Notifications**.
-   Your city and today's times appear.
-3. **Huawei Health** → your **HUAWEI Band 9** → **Notifications** → turn it on, then
-   turn on **Azkar Band** in the app list.
-4. In Azkar Band, tap **2. Don't restrict battery** → **Allow**.
-   (Samsung: also Settings → Apps → Azkar Band → Battery → **Unrestricted**.)
-5. Tap **3. Allow location all the time**, so the times update when you travel without
-   opening the app.
-6. Test it: tap **Today's prayer times**. It should show on your band within a few seconds.
+1. Install **Scriptable** from the App Store (free, by Simon B. Støvring).
+2. On the iPhone, open
+   https://raw.githubusercontent.com/7ussain34-lab/azkar/main/iphone/AzkarBand.js
+   → tap and hold the text → **Select All** → **Copy**.
+3. Open Scriptable → **+** → paste → tap the title at the top and name it
+   **Azkar Band** → **Done**.
+4. Tap the script to run it. Allow **Location** (While Using) and **Notifications**.
+   You will see today's times and "✅ … alerts scheduled".
+5. **Huawei Health** → your band → **Notifications** → make sure it is on, and turn on
+   **Scriptable** in the app list. (iPhone Settings → Notifications → Scriptable → Allow.)
+6. Test: run the script → **Send today's times to band** → lock the iPhone.
+   It shows on the band within a few seconds.
+
+## Keep it updated every day (so it follows you when you travel)
+
+iPhone apps can't schedule more than a few days ahead, so let the iPhone run the
+script once a day:
+
+1. Open **Shortcuts** → **Automation** → **+** → **Time of Day**.
+2. Pick **1:00 AM**, **Daily**, and choose **Run Immediately** → **Next**.
+3. **New Blank Automation** → **Add Action** → search **Scriptable** → **Run Script**.
+4. Tap **Script** and choose **Azkar Band**. Tap **Show More** and turn off
+   **Run In App**. Done.
+
+Optional: add a Scriptable **widget** to your Home Screen and pick **Azkar Band**
+to see the next prayer and today's times at a glance.
 
 **Tips**
-- If azkar are cut off on the band, lower **Azkar message size** (for example 400) and tap **Save**.
-- The band lists the newest message first, so the azkar parts read top to bottom: (1/5), (2/5)…
-- The band only gets notifications while it is connected to the phone over Bluetooth.
-  If nothing arrives while you are using the phone, check Huawei Health's notification
-  settings for the band.
-- The download link works without signing in only if this repository is public.
-  If it is private, sign in to GitHub in your phone's browser first.
+- Change the settings at the top of the script (method, reminder minutes, azkar
+  timing) and run it again.
+- If azkar are cut off on the band, lower `chunkChars` (for example 400) and run it again.
+- The band only gets notifications while connected to the iPhone over Bluetooth.
+- When you land in a new city, open the script once to update the times right away.
 
-Each change in `android/` or `azkar.json` builds a new APK automatically
-(**Actions → Build band app**). Install it over the old one; your settings stay.
+An Android version of the same thing is in `android/` (for family members with
+Android phones; each build is published under **Releases**).
 
 ---
 
