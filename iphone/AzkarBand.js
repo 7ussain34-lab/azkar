@@ -18,6 +18,7 @@ const SETTINGS = {
   sabahOffset: 15,         // morning azkar: minutes after Fajr
   masaOffset: 15,          // evening azkar: minutes after Asr
   chunkChars: 800,         // azkar are split into band messages of about this size
+  partGapSec: 120,         // seconds between azkar parts: part 1 first, then 2, 3… one at a time
   azkarUrl: "https://raw.githubusercontent.com/7ussain34-lab/azkar/main/azkar.json",
 };
 // -----------------------------------------------
@@ -190,16 +191,28 @@ function azkarParts(items, session, maxChars) {
   return parts;
 }
 
-/** The azkar as notifications: {title, body, offsetSec}. Part 1 arrives last, so it is on top of the band's list. */
-function azkarMessages(items, session, place, date, maxChars) {
+function gapAr(sec) {
+  if (sec % 60 !== 0) return `${sec} ثانية`;
+  const m = sec / 60;
+  if (m === 1) return "دقيقة";
+  if (m === 2) return "دقيقتين";
+  if (m <= 10) return `${m} دقائق`;
+  return `${m} دقيقة`;
+}
+
+/**
+ * The azkar as notifications, in reading order: part 1 first, then each next
+ * part a little later, so each one pops up on the band when it is time to read it.
+ */
+function azkarMessages(items, session, place, date, maxChars, gapSec) {
   const label = session === "sabah" ? "☀️ أذكار الصباح" : "🌇 أذكار المساء";
   const parts = azkarParts(items, session, maxChars);
   const n = parts.length;
   return parts.map((p, k) => ({
-    title: n > 1 ? `${label} (${k + 1}/${n})` : label,
-    body: (k === 0 ? `${hijri(date)} · ${place}\n\n` : "") + p + (k === n - 1 ? "\n\nتقبل الله منا ومنكم 🤲" : ""),
-    offsetSec: (n - 1 - k) * 3,
-    first: k === 0,
+    title: n > 1 ? `${label} ${k + 1}/${n}` : label,
+    body: (k === 0 ? `${hijri(date)} · ${place}\n\n` : "") + p +
+      (k < n - 1 ? `\n\n⏭️ الجزء ${k + 2} من ${n} بعد ${gapAr(gapSec)}` : "\n\n✅ تمت الأذكار. تقبل الله منا ومنكم 🤲"),
+    offsetSec: k * gapSec,
   }));
 }
 
@@ -228,8 +241,8 @@ function plan(loc, now, settings, items) {
       for (const [session, base, off] of [["sabah", t.prayers[0], settings.sabahOffset], ["masa", t.prayers[2], settings.masaOffset]]) {
         if (!base) continue;
         const start = base.getTime() + off * 60000;
-        for (const m of azkarMessages(items, session, place, day, settings.chunkChars)) {
-          out.push({ at: new Date(start + m.offsetSec * 1000), title: m.title, body: m.body, sound: m.first });
+        for (const m of azkarMessages(items, session, place, day, settings.chunkChars, settings.partGapSec)) {
+          out.push({ at: new Date(start + m.offsetSec * 1000), title: m.title, body: m.body, sound: true });
         }
       }
     }
@@ -365,12 +378,13 @@ async function menu(loc, now, items, events) {
   if (pick === 0) {
     await notify({ at: soon, title: `🕌 مواقيت اليوم · ${place}`, body: todayText(loc, now, SETTINGS), sound: true }, "azkarband-now");
   } else if ((pick === 1 || pick === 2) && items) {
-    const ms = azkarMessages(items, pick === 1 ? "sabah" : "masa", place, now, SETTINGS.chunkChars);
-    for (const m of ms) await notify({ at: new Date(soon.getTime() + m.offsetSec * 1000), title: m.title, body: m.body, sound: m.first }, `azkarband-now-${m.title}`);
+    const ms = azkarMessages(items, pick === 1 ? "sabah" : "masa", place, now, SETTINGS.chunkChars, SETTINGS.partGapSec);
+    for (const m of ms) await notify({ at: new Date(soon.getTime() + m.offsetSec * 1000), title: m.title, body: m.body, sound: true }, `azkarband-now-${m.title}`);
   } else return;
   const b = new Alert();
   b.title = "Sending in 5 seconds";
-  b.message = "Lock your iPhone now; it will show on your band.";
+  b.message = pick === 0 ? "Lock your iPhone now; it will show on your band."
+    : `Lock your iPhone now. Part 1 comes in 5 seconds, then one part every ${SETTINGS.partGapSec / 60} min.`;
   b.addAction("OK");
   await b.present();
 }

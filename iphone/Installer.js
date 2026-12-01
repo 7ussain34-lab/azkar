@@ -1,5 +1,5 @@
 // Downloads the latest Azkar Band script and replaces this script with it.
-const url = "https://raw.githubusercontent.com/7ussain34-lab/azkar/claude/admiring-feynman-rnv8id/iphone/AzkarBand.js";
+const url = "https://raw.githubusercontent.com/7ussain34-lab/azkar/main/iphone/AzkarBand.js";
 const code = await new Request(url).loadString();
 const fm = module.filename.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local();
 fm.writeString(module.filename, code);

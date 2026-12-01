@@ -8,8 +8,8 @@ notifications. Huawei Health copies them to your band:
 |---|---|
 | 10 min before each prayer | ⏳ العصر بعد 10 د |
 | At each prayer time | 🕌 حان الآن وقت صلاة العصر, plus the **next prayer** and how long until it |
-| Fajr + 15 min | ☀️ أذكار الصباح, in a few messages (1/5, 2/5…) |
-| Asr + 15 min | 🌇 أذكار المساء, in a few messages |
+| Fajr + 15 min | ☀️ أذكار الصباح in parts: part 1, then the next part every 2 minutes |
+| Asr + 15 min | 🌇 أذكار المساء in parts, the same way |
 | Any time | Run the script → **Send today's times to band** |
 
 The calculation method is picked for the country you are in (Umm al-Qura in Saudi
@@ -19,15 +19,23 @@ because the iPhone itself sends them.
 ## Install (once, about 5 minutes)
 
 1. Install **Scriptable** from the App Store (free, by Simon B. Støvring).
-2. On the iPhone, open
-   https://raw.githubusercontent.com/7ussain34-lab/azkar/main/iphone/AzkarBand.js
-   → tap and hold the text → **Select All** → **Copy**.
-3. Open Scriptable → **+** → paste → tap the title at the top and name it
-   **Azkar Band** → **Done**.
-4. Tap the script to run it. Allow **Location** (While Using) and **Notifications**.
+2. Open Scriptable → **+** → paste this short installer → tap **▶**:
+   ```javascript
+   const url = "https://raw.githubusercontent.com/7ussain34-lab/azkar/main/iphone/AzkarBand.js";
+   const code = await new Request(url).loadString();
+   const fm = module.filename.includes("Mobile Documents") ? FileManager.iCloud() : FileManager.local();
+   fm.writeString(module.filename, code);
+   const a = new Alert();
+   a.title = "Installed ✅";
+   a.message = "Close this script (X), open it again, and tap ▶.";
+   a.addAction("OK");
+   await a.present();
+   ```
+3. Tap **OK** → **X**. Rename the script **Azkar Band** (tap its name at the top).
+4. Open it again and tap **▶**. Allow **Location** and **Notifications**.
    You will see today's times and "✅ … alerts scheduled".
-5. **Huawei Health** → your band → **Notifications** → make sure it is on, and turn on
-   **Scriptable** in the app list. (iPhone Settings → Notifications → Scriptable → Allow.)
+5. **Huawei Health** → your band → **Notifications** → make sure it is on, and that
+   **Other** is on (Scriptable is not listed by name).
 6. Test: run the script → **Send today's times to band** → lock the iPhone.
    It shows on the band within a few seconds.
 
