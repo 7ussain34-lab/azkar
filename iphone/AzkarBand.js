@@ -301,7 +301,10 @@ async function main() {
     const pending = await Notification.allPending();
     const ours = pending.filter((n) => n.threadIdentifier === THREAD).map((n) => n.identifier);
     if (ours.length) await Notification.removePending(ours);
-  } catch (e) { console.log(`Could not read pending notifications: ${e}`); }
+  } catch (e) {
+    console.log(`Could not read pending notifications: ${e}`);
+    try { await Notification.removeAllPending(); } catch (e2) { console.log(`${e2}`); }
+  }
   STEP = "notifications (schedule)";
   const events = plan(loc, now, SETTINGS, items);
   try {
@@ -321,13 +324,28 @@ async function main() {
   Script.complete();
 }
 
+let SIMPLE_NOTIFY = false;  // fallback if Scriptable rejects identifiers / silent sound
+
 async function notify(e, id) {
+  if (!SIMPLE_NOTIFY) {
+    try {
+      const n = new Notification();
+      n.identifier = id;
+      n.threadIdentifier = THREAD;
+      n.title = e.title;
+      n.body = e.body;
+      if (!e.sound) n.sound = null;
+      n.setTriggerDate(e.at);
+      await n.schedule();
+      return;
+    } catch (err) {
+      console.log(`Full notification failed (${err}); using simple notifications.`);
+      SIMPLE_NOTIFY = true;
+    }
+  }
   const n = new Notification();
-  n.identifier = id;
-  n.threadIdentifier = THREAD;
   n.title = e.title;
   n.body = e.body;
-  if (!e.sound) { try { n.sound = null; } catch (err) {} }
   n.setTriggerDate(e.at);
   await n.schedule();
 }
