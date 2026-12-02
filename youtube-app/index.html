@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>YouTube Player</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f1f3f5);
+    --text: var(--tg-theme-text-color, #111418);
+    --hint: var(--tg-theme-hint-color, #6b7280);
+    --accent: var(--tg-theme-button-color, #2a7de1);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --link: var(--tg-theme-link-color, #2a7de1);
+    --danger: #e5484d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.tg) {
+      --bg: #17191c; --bg2: #212429; --text: #eceef1; --hint: #9aa1ab;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 12px 16px 32px; }
+  form { display: flex; gap: 8px; }
+  input[type=text], input[type=password] {
+    flex: 1; min-width: 0; padding: 11px 12px; border-radius: 10px; border: 1px solid transparent;
+    background: var(--bg2); color: var(--text); font: inherit; outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    padding: 10px 14px; border: 0; border-radius: 10px; background: var(--accent);
+    color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  button.ghost { background: var(--bg2); color: var(--text); font-weight: 500; }
+  button.small { padding: 6px 10px; font-size: 13px; }
+  .player { margin-top: 12px; position: relative; aspect-ratio: 16/9; background: #000;
+    border-radius: 12px; overflow: hidden; display: none; }
+  .player.on { display: block; }
+  .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .now { display: none; margin-top: 8px; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .now.on { display: flex; }
+  .now .title { flex: 1; min-width: 0; font-weight: 600; }
+  .note { color: var(--hint); font-size: 13px; margin: 10px 0 0; }
+  .tabs { display: flex; gap: 6px; margin: 18px 0 10px; }
+  .tabs button { background: var(--bg2); color: var(--text); font-weight: 500; }
+  .tabs button.active { background: var(--accent); color: var(--accent-text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .card { background: var(--bg2); border-radius: 12px; overflow: hidden; cursor: pointer; position: relative; }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #000; }
+  .card .t { padding: 8px 10px 2px; font-size: 14px; font-weight: 600;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .c { padding: 0 10px 10px; font-size: 12px; color: var(--hint); }
+  .card .x { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,.6); color: #fff;
+    border-radius: 50%; width: 26px; height: 26px; padding: 0; font-size: 14px; line-height: 26px; }
+  .empty { color: var(--hint); text-align: center; padding: 24px 8px; }
+  details { margin-top: 24px; background: var(--bg2); border-radius: 12px; padding: 10px 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--hint); font-size: 13px; }
+  details form { margin-top: 8px; }
+  a { color: var(--link); }
+  .msg { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); display: none; }
+  .msg.on { display: block; }
+  .msg.err { color: var(--danger); }
+</style>
+</head>
+<body>
+<main>
+  <form id="searchForm" autocomplete="off">
+    <input id="q" type="text" placeholder="Paste a YouTube link, or search…" dir="auto">
+    <button type="submit" id="goBtn">Go</button>
+  </form>
+
+  <div id="msg" class="msg"></div>
+
+  <div id="player" class="player"></div>
+  <div id="now" class="now">
+    <div class="title" id="nowTitle" dir="auto"></div>
+    <button class="ghost small" id="favBtn">☆ Save</button>
+    <button class="ghost small" id="shareBtn">Share</button>
+    <button class="ghost small" id="ytBtn">Open in YouTube</button>
+  </div>
+  <p class="note" id="embedNote" style="display:none">
+    If the player says the video is unavailable, its owner doesn't allow it to play outside YouTube.
+    Use “Open in YouTube” for those.
+  </p>
+
+  <div class="tabs">
+    <button data-tab="results" class="active">Results</button>
+    <button data-tab="saved">Saved</button>
+    <button data-tab="history">History</button>
+  </div>
+  <div id="list" class="grid"></div>
+
+  <details id="settings">
+    <summary>Settings: YouTube search key</summary>
+    <p>
+      Pasting links works without this. To search YouTube by words, create a free
+      <b>YouTube Data API v3</b> key in Google Cloud Console and paste it here.
+      It is stored only on this device.
+    </p>
+    <form id="keyForm" autocomplete="off">
+      <input id="keyInput" type="password" placeholder="API key (AIza…)">
+      <button type="submit">Save</button>
+      <button type="button" class="ghost" id="keyClear">Remove</button>
+    </form>
+  </details>
+</main>
+
+<script>
+(() => {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg && tg.initData !== undefined) {
+    document.documentElement.classList.add('tg');
+    try { tg.ready(); tg.expand(); } catch (e) {}
+  }
+
+  // ---------- storage (safe) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  let saved = store.get('yt.saved', []);
+  let history = store.get('yt.history', []);
+  let apiKey = store.get('yt.key', '');
+  let results = [];
+  let current = null;
+  let tab = 'results';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s || '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function showMsg(text, isErr) {
+    const m = $('msg');
+    m.textContent = text || '';
+    m.className = 'msg' + (text ? ' on' : '') + (isErr ? ' err' : '');
+  }
+
+  // ---------- link parsing ----------
+  const ID_RE = /^[A-Za-z0-9_-]{11}$/;
+  function parseLink(text) {
+    text = (text || '').trim();
+    if (ID_RE.test(text)) return { id: text };
+    let url;
+    try { url = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text); } catch (e) { return null; }
+    const host = url.hostname.replace(/^(www\.|m\.|music\.)/, '');
+    const list = url.searchParams.get('list') || '';
+    const t = parseTime(url.searchParams.get('t') || url.searchParams.get('start'));
+    let id = '';
+    if (host === 'youtu.be') id = url.pathname.slice(1, 12);
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      id = url.searchParams.get('v') || '';
+      const m = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+      if (!id && m) id = m[1];
+    } else return null;
+    if (ID_RE.test(id)) return { id, list, start: t };
+    if (list) return { list };
+    return null;
+  }
+  function parseTime(t) {
+    if (!t) return 0;
+    if (/^\d+$/.test(t)) return +t;
+    const m = t.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/);
+    return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+  }
+
+  // ---------- player ----------
+  function play(item) {
+    current = item;
+    const p = new URLSearchParams({ autoplay: '1', playsinline: '1', rel: '0', modestbranding: '1' });
+    if (item.start) p.set('start', item.start);
+    let src;
+    if (item.id) {
+      if (item.list) p.set('list', item.list);
+      src = 'https://www.youtube.com/embed/' + item.id + '?' + p;
+    } else {
+      p.set('list', item.list);
+      src = 'https://www.youtube.com/embed/videoseries?' + p;
+    }
+    $('player').innerHTML =
+      '<iframe src="' + esc(src) + '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" ' +
+      'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    $('player').classList.add('on');
+    $('now').classList.add('on');
+    $('embedNote').style.display = '';
+    $('nowTitle').textContent = item.title || (item.id ? 'YouTube video' : 'YouTube playlist');
+    updateFav();
+    if (item.id) {
+      addHistory(item);
+      if (!item.title) fetchTitle(item);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function thumb(item) {
+    return item.thumb || (item.id ? 'https://i.ytimg.com/vi/' + item.id + '/hqdefault.jpg' : '');
+  }
+
+  async function fetchTitle(item) {
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' +
+        encodeURIComponent('https://www.youtube.com/watch?v=' + item.id));
+      if (!r.ok) return;
+      const j = await r.json();
+      item.title = j.title; item.channel = j.author_name;
+      if (current && current.id === item.id) $('nowTitle').textContent = item.title;
+      history = history.map(h => h.id === item.id ? { ...h, title: item.title, channel: item.channel } : h);
+      saved = saved.map(h => h.id === item.id ? { ...h, title: item.title, channel: item.channel } : h);
+      store.set('yt.history', history); store.set('yt.saved', saved);
+      render();
+    } catch (e) {}
+  }
+
+  function slim(item) {
+    return { id: item.id, list: item.list || '', title: item.title || '', channel: item.channel || '', thumb: item.thumb || '' };
+  }
+  function addHistory(item) {
+    history = [slim(item), ...history.filter(h => h.id !== item.id)].slice(0, 50);
+    store.set('yt.history', history);
+    render();
+  }
+  function isSaved(item) { return item && saved.some(s => s.id === item.id && s.list === (item.list || '')); }
+  function updateFav() { $('favBtn').textContent = isSaved(current) ? '★ Saved' : '☆ Save'; }
+
+  $('favBtn').onclick = () => {
+    if (!current) return;
+    if (isSaved(current)) saved = saved.filter(s => !(s.id === current.id && s.list === (current.list || '')));
+    else saved = [slim(current), ...saved];
+    store.set('yt.saved', saved);
+    updateFav(); render();
+  };
+
+  function watchUrl(item) {
+    if (item.id) return 'https://www.youtube.com/watch?v=' + item.id + (item.list ? '&list=' + item.list : '');
+    return 'https://www.youtube.com/playlist?list=' + item.list;
+  }
+  $('ytBtn').onclick = () => {
+    if (!current) return;
+    const u = watchUrl(current);
+    if (tg && tg.openLink) tg.openLink(u); else window.open(u, '_blank');
+  };
+  $('shareBtn').onclick = () => {
+    if (!current) return;
+    const u = watchUrl(current);
+    const shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(u);
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(shareUrl);
+    else if (navigator.share) navigator.share({ url: u }).catch(() => {});
+    else window.open(shareUrl, '_blank');
+  };
+
+  // ---------- search ----------
+  async function search(q) {
+    if (!apiKey) {
+      showMsg('That is not a YouTube link. To search by words, add a YouTube API key in Settings below.', true);
+      $('settings').open = true;
+      return;
+    }
+    showMsg('Searching…');
+    try {
+      const url = 'https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
+        part: 'snippet', type: 'video', maxResults: '24', videoEmbeddable: 'true', q, key: apiKey
+      });
+      const r = await fetch(url);
+      const j = await r.json();
+      if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+      results = (j.items || []).map(it => ({
+        id: it.id.videoId,
+        title: decodeHtml(it.snippet.title),
+        channel: decodeHtml(it.snippet.channelTitle),
+        thumb: (it.snippet.thumbnails.high || it.snippet.thumbnails.medium || it.snippet.thumbnails.default || {}).url
+      })).filter(x => x.id);
+      showMsg(results.length ? '' : 'No results.');
+      setTab('results');
+    } catch (e) {
+      showMsg('Search failed: ' + e.message, true);
+    }
+  }
+  function decodeHtml(s) { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; }
+
+  $('searchForm').onsubmit = e => {
+    e.preventDefault();
+    const text = $('q').value.trim();
+    if (!text) return;
+    const link = parseLink(text);
+    if (link) { showMsg(''); play(link); $('q').value = ''; }
+    else search(text);
+  };
+
+  // ---------- list rendering ----------
+  function setTab(t) {
+    tab = t;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    render();
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+
+  function render() {
+    const items = tab === 'saved' ? saved : tab === 'history' ? history : results;
+    const list = $('list');
+    if (!items.length) {
+      const empty = {
+        results: apiKey ? 'Search for something above.' : 'Paste a YouTube link above to play it here.',
+        saved: 'Videos you save with ☆ appear here.',
+        history: 'Videos you watch appear here.'
+      }[tab];
+      list.innerHTML = '<div class="empty" style="grid-column:1/-1">' + esc(empty) + '</div>';
+      return;
+    }
+    list.innerHTML = items.map((it, i) =>
+      '<div class="card" data-i="' + i + '">' +
+        (thumb(it) ? '<img loading="lazy" alt="" src="' + esc(thumb(it)) + '">' : '<img alt="">') +
+        '<div class="t" dir="auto">' + esc(it.title || (it.id ? it.id : 'Playlist')) + '</div>' +
+        '<div class="c" dir="auto">' + esc(it.channel || '') + '</div>' +
+        (tab !== 'results' ? '<button class="x" data-rm="' + i + '" title="Remove">✕</button>' : '') +
+      '</div>').join('');
+    list.querySelectorAll('.card').forEach(card => card.onclick = e => {
+      const rm = e.target.closest('[data-rm]');
+      const i = +card.dataset.i;
+      if (rm) {
+        e.stopPropagation();
+        if (tab === 'saved') { saved.splice(i, 1); store.set('yt.saved', saved); updateFav(); }
+        else { history.splice(i, 1); store.set('yt.history', history); }
+        render();
+        return;
+      }
+      play({ ...items[i] });
+    });
+  }
+
+  // ---------- settings ----------
+  $('keyInput').value = apiKey ? '••••••••' : '';
+  $('keyForm').onsubmit = e => {
+    e.preventDefault();
+    const v = $('keyInput').value.trim();
+    if (!v || v.startsWith('•')) return;
+    apiKey = v; store.set('yt.key', v);
+    $('keyInput').value = '••••••••';
+    showMsg('Search key saved. Type words in the box above to search.');
+    render();
+  };
+  $('keyClear').onclick = () => {
+    apiKey = ''; store.del('yt.key'); $('keyInput').value = '';
+    showMsg('Search key removed.');
+    render();
+  };
+
+  // ---------- start: video from link (t.me/yourbot/app?startapp=VIDEOID or ?v=VIDEOID) ----------
+  const params = new URLSearchParams(location.search);
+  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || params.get('v') || '';
+  if (startParam) {
+    const link = parseLink(startParam.replace(/^v_/, ''));
+    if (link) play(link);
+  }
+  render();
+})();
+</script>
+</body>
+</html>
