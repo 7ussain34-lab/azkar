@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  :root { --blue:#1a73e8; --text:#202124; --muted:#5f6368; --line:#e0e0e0;
+          --high:#d93025; --med:#f9ab00; --low:#188038; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Google Sans', Roboto, Arial, sans-serif; color: var(--text);
+         margin: 0; padding: 12px; font-size: 13px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .summary { color: var(--muted); margin-bottom: 8px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 12px; }
+  .bar > div { height: 100%; background: var(--blue); width: 0; transition: width .3s; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  form input[type=text] { grid-column: 1 / -1; }
+  input, select, button { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  button { cursor: pointer; background: #fff; }
+  button.primary { grid-column: 1 / -1; background: var(--blue); color: #fff; border-color: var(--blue); }
+  button:disabled { opacity: .6; cursor: default; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { flex: 1; padding: 4px; }
+  .tabs button.active { background: #e8f0fe; border-color: var(--blue); color: var(--blue); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 4px;
+       border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+  li.High { border-left-color: var(--high); } li.Medium { border-left-color: var(--med); }
+  li.Low { border-left-color: var(--low); }
+  li input { margin-top: 2px; }
+  .body { flex: 1; min-width: 0; word-wrap: break-word; }
+  .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .overdue { color: var(--high); font-weight: 500; }
+  li.done .text { text-decoration: line-through; color: var(--muted); }
+  .del { border: none; color: var(--muted); padding: 0 4px; visibility: hidden; }
+  li:hover .del { visibility: visible; }
+  .empty, .error { text-align: center; color: var(--muted); padding: 20px 0; }
+  .error { color: var(--high); }
+  .footer { display: flex; justify-content: space-between; margin-top: 12px; }
+  .footer button { font-size: 12px; }
+</style>
+</head>
+<body>
+  <h2>My Todo List</h2>
+  <div class="summary" id="summary">Loading…</div>
+  <div class="bar"><div id="progress"></div></div>
+
+  <form id="addForm">
+    <input type="text" id="task" placeholder="Add a task…" autocomplete="off" required>
+    <input type="date" id="due" title="Due date">
+    <select id="priority" title="Priority">
+      <option>High</option><option selected>Medium</option><option>Low</option>
+    </select>
+    <button class="primary" id="addBtn" type="submit">Add task</button>
+  </form>
+
+  <div class="tabs">
+    <button data-filter="open" class="active">To do</button>
+    <button data-filter="done">Done</button>
+    <button data-filter="all">All</button>
+  </div>
+
+  <ul id="list"></ul>
+  <div id="message"></div>
+
+  <div class="footer">
+    <button id="refresh">↻ Refresh</button>
+    <button id="clear">Clear completed</button>
+  </div>
+
+<script>
+  var tasks = [];
+  var filter = 'open';
+  var PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
+
+  function $(id) { return document.getElementById(id); }
+
+  function call(fnName) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+      runner[fnName].apply(runner, args);
+    });
+  }
+
+  function load() {
+    return call('getTasks').then(render).catch(showError);
+  }
+
+  function today() {
+    var d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  function render(data) {
+    tasks = data || tasks;
+    var done = tasks.filter(function (t) { return t.done; }).length;
+    var total = tasks.length;
+    $('summary').textContent = total ? done + ' of ' + total + ' done' : 'No tasks yet';
+    $('progress').style.width = total ? (done / total * 100) + '%' : '0';
+    $('message').innerHTML = '';
+
+    var visible = tasks.filter(function (t) {
+      return filter === 'all' || (filter === 'done' ? t.done : !t.done);
+    }).sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if ((a.due || '9999') !== (b.due || '9999')) return (a.due || '9999') < (b.due || '9999') ? -1 : 1;
+      return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+    });
+
+    var list = $('list');
+    list.innerHTML = '';
+    if (!visible.length) {
+      list.innerHTML = '<div class="empty">' +
+        (filter === 'done' ? 'Nothing completed yet.' : 'All clear! 🎉') + '</div>';
+      return;
+    }
+
+    var now = today();
+    visible.forEach(function (t) {
+      var li = document.createElement('li');
+      li.className = t.priority + (t.done ? ' done' : '');
+
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = t.done;
+      cb.onchange = function () { mutate(call('toggleTask', t.id)); };
+
+      var body = document.createElement('div');
+      body.className = 'body';
+      var text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = t.task;
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var parts = [t.priority];
+      if (t.due) {
+        var overdue = !t.done && t.due < now;
+        var span = document.createElement('span');
+        span.textContent = (t.due === now ? 'Due today' : 'Due ' + t.due) + (overdue ? ' · overdue' : '');
+        if (overdue) span.className = 'overdue';
+        meta.textContent = parts.join('') + ' · ';
+        meta.appendChild(span);
+      } else {
+        meta.textContent = parts.join('');
+      }
+      body.appendChild(text);
+      body.appendChild(meta);
+
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.title = 'Delete task';
+      del.textContent = '✕';
+      del.onclick = function () {
+        if (confirm('Delete "' + t.task + '"?')) mutate(call('deleteTask', t.id));
+      };
+
+      li.appendChild(cb);
+      li.appendChild(body);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  function mutate(promise) {
+    return promise.then(render).catch(showError);
+  }
+
+  function showError(err) {
+    $('message').innerHTML = '';
+    var div = document.createElement('div');
+    div.className = 'error';
+    div.textContent = (err && err.message) || String(err);
+    $('message').appendChild(div);
+  }
+
+  $('addForm').onsubmit = function (e) {
+    e.preventDefault();
+    var text = $('task').value.trim();
+    if (!text) return;
+    $('addBtn').disabled = true;
+    call('addTask', text, $('due').value, $('priority').value).then(function (data) {
+      render(data);
+      $('task').value = '';
+      $('due').value = '';
+    }).catch(showError).then(function () {
+      $('addBtn').disabled = false;
+      $('task').focus();
+    });
+  };
+
+  document.querySelectorAll('.tabs button').forEach(function (btn) {
+    btn.onclick = function () {
+      document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      filter = btn.dataset.filter;
+      render();
+    };
+  });
+
+  $('refresh').onclick = load;
+  $('clear').onclick = function () {
+    if (confirm('Delete all completed tasks?')) mutate(call('clearCompleted'));
+  };
+
+  load();
+  // Pick up edits made directly in the sheet.
+  setInterval(function () { if (!document.hidden) load(); }, 30000);
+</script>
+</body>
+</html>
